@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matrix Rain</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000;
+            font-family: monospace;
+        }
+        canvas {
+            display: block;
+        }
+        #controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 20, 0, 0.8);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #0f0;
+            color: #0f0;
+            font-size: 12px;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+        }
+        #controls label {
+            display: block;
+            margin: 8px 0;
+        }
+        #controls input[type="range"] {
+            width: 150px;
+            margin-left: 10px;
+        }
+        #controls button {
+            background: #000;
+            color: #0f0;
+            border: 1px solid #0f0;
+            padding: 5px 10px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        #controls button:hover {
+            background: #0f0;
+            color: #000;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div id="controls">
+        <div><strong>MATRIX CONTROLS</strong></div>
+        <label>Speed: <input type="range" id="speed" min="10" max="100" value="40"></label>
+        <label>Density: <input type="range" id="density" min="8" max="24" value="14"></label>
+        <label>Glitch: <input type="range" id="glitch" min="0" max="100" value="5"></label>
+        <button onclick="toggleMode()">Toggle Mode</button>
+        <button onclick="triggerGlitch()">Glitch Wave</button>
+    </div>
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const katakana = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ';
+        const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const nums = '0123456789';
+        const symbols = ':.=*+-<>¦|_';
+        const chars = katakana + latin + nums + symbols;
+
+        let fontSize = 14;
+        let columns;
+        let rainDrops = [];
+        let mode = 'classic'; // classic or digital
+        let glitchIntensity = 0;
+        let speedMultiplier = 1;
+
+        function initRain() {
+            fontSize = parseInt(document.getElementById('density').value);
+            columns = Math.floor(canvas.width / fontSize);
+            rainDrops = [];
+            
+            for (let x = 0; x < columns; x++) {
+                rainDrops[x] = {
+                    y: Math.random() * -50 - 10,
+                    speed: Math.random() * 0.3 + 0.4,
+                    chars: [],
+                    hasGlitch: Math.random() > 0.95,
+                    glitchCounter: 0,
+                    brightness: Math.random() * 0.3 + 0.7
+                };
+            }
+        }
+
+        initRain();
+
+        function draw() {
+            // Fade effect with slight variation for depth
+            ctx.fillStyle = mode === 'digital' 
+                ? 'rgba(0, 0, 0, 0.08)' 
+                : 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Add scan lines effect
+            if (mode === 'digital') {
+                ctx.fillStyle = 'rgba(0, 255, 0, 0.02)';
+                for (let i = 0; i < canvas.height; i += 4) {
+                    ctx.fillRect(0, i, canvas.width, 1);
+                }
+            }
+
+            ctx.font = fontSize + 'px monospace';
+
+            for (let i = 0; i < rainDrops.length; i++) {
+                const drop = rainDrops[i];
+                
+                // Glitch effect
+                let xOffset = 0;
+                if (drop.hasGlitch || glitchIntensity > 0) {
+                    drop.glitchCounter++;
+                    if (drop.glitchCounter % 3 === 0) {
+                        xOffset = (Math.random() - 0.5) * (glitchIntensity + (drop.hasGlitch ? 5 : 0));
+                    }
+                }
+                
+                // Bright white leading character with glow
+                const text = chars[Math.floor(Math.random() * chars.length)];
+                const x = i * fontSize + xOffset;
+                const y = drop.y * fontSize;
+                
+                // Glow effect for leading char
+                if (mode === 'digital') {
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = '#fff';
+                }
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(text, x, y);
+                ctx.shadowBlur = 0;
+                
+                // Store character
+                drop.chars.unshift({ char: text, y: drop.y });
+                
+                // Dynamic trail length based on speed
+                const trailLength = Math.floor(20 + drop.speed * 15);
+                if (drop.chars.length > trailLength) {
+                    drop.chars.pop();
+                }
+                
+                // Draw trail with color gradient and occasional highlights
+                for (let j = 1; j < drop.chars.length; j++) {
+                    const progress = j / drop.chars.length;
+                    const alpha = (1 - progress) * drop.brightness;
+                    
+                    // Occasional bright spots in the trail
+                    const isBright = Math.random() > 0.98;
+                    
+                    if (isBright) {
+                        ctx.fillStyle = `rgba(200, 255, 200, ${alpha})`;
+                        if (mode === 'digital') {
+                            ctx.shadowBlur = 8;
+                            ctx.shadowColor = '#0f0';
+                        }
+                    } else {
+                        const green = Math.floor(255 * alpha);
+                        ctx.fillStyle = `rgb(0, ${green}, 0)`;
+                    }
+                    
+                    // Occasional character mutations
+                    const charToShow = Math.random() > 0.95 
+                        ? chars[Math.floor(Math.random() * chars.length)]
+                        : drop.chars[j].char;
+                    
+                    ctx.fillText(charToShow, x, drop.chars[j].y * fontSize);
+                    ctx.shadowBlur = 0;
+                }
+                
+                // Variable speed with occasional bursts
+                if (Math.random() > 0.995) {
+                    drop.speed = Math.random() * 0.5 + 1.2;
+                } else if (drop.speed > 0.8) {
+                    drop.speed *= 0.98; // Slow down bursts
+                }
+                
+                drop.y += drop.speed * speedMultiplier;
+                
+                // Reset with variation
+                if (drop.y * fontSize > canvas.height + Math.random() * 200) {
+                    drop.y = Math.random() * -30 - 5;
+                    drop.speed = Math.random() * 0.3 + 0.4;
+                    drop.chars = [];
+                    drop.hasGlitch = Math.random() > 0.95;
+                    drop.glitchCounter = 0;
+                    drop.brightness = Math.random() * 0.3 + 0.7;
+                }
+            }
+            
+            // Decay glitch intensity
+            if (glitchIntensity > 0) {
+                glitchIntensity *= 0.95;
+            }
+        }
+
+        let animationId;
+        function animate() {
+            draw();
+            const speed = parseInt(document.getElementById('speed').value);
+            speedMultiplier = speed / 40;
+            animationId = setTimeout(() => requestAnimationFrame(animate), 1000 / 60);
+        }
+        animate();
+
+        function toggleMode() {
+            mode = mode === 'classic' ? 'digital' : 'classic';
+        }
+
+        function triggerGlitch() {
+            glitchIntensity = 20;
+            
+            // Randomly reset some drops
+            for (let i = 0; i < rainDrops.length; i++) {
+                if (Math.random() > 0.7) {
+                    rainDrops[i].y = Math.random() * -10;
+                    rainDrops[i].hasGlitch = true;
+                }
+            }
+        }
+
+        document.getElementById('density').addEventListener('input', () => {
+            initRain();
+        });
+
+        document.getElementById('glitch').addEventListener('input', (e) => {
+            const value = parseInt(e.target.value);
+            // Continuous low-level glitch
+            for (let i = 0; i < rainDrops.length; i++) {
+                rainDrops[i].hasGlitch = Math.random() * 100 < value;
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initRain();
+        });
+
+        // Easter egg: click to create local glitch
+        canvas.addEventListener('click', (e) => {
+            const col = Math.floor(e.clientX / fontSize);
+            if (rainDrops[col]) {
+                rainDrops[col].y = 0;
+                rainDrops[col].hasGlitch = true;
+                rainDrops[col].speed = 2;
+            }
+        });
+    </script>
+</body>
+</html>
